@@ -146,7 +146,6 @@ export interface PaymentWithClient extends Omit<Payment, 'pendingSaleItems' | 'd
   remainingAmount?: number;
   pendingSaleItems?: string | null;
   discount?: number | null;
-  reason?: string | null;
 }
 
 export interface StockContextType {
@@ -167,6 +166,10 @@ export interface ThemeContextType {
 export interface TooltipContextType {
   showTooltips: boolean;
   toggleTooltips: () => void;
+  activeTooltipId: string | null;
+  dismissVersion: number;
+  showTooltip: (id: string) => void;
+  hideTooltip: (id: string) => void;
 }
 
 export interface SaleItem {

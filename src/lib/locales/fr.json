@@ -366,7 +366,7 @@
     "cashierDesc": "Travaillez avec les clients et traitez les transactions",
     "stock": "Stock",
     "stockDesc": "Suivez l'inventaire, gérez le stock, ajoutez des achats/produits",
-    "clients": "Clients",
+    "clients": "Clients et fournisseurs",
     "clientsDesc": "Ajoutez des clients, gérez les dettes, paiements et commandes",
     "administrator": "Administrateur",
     "administratorDesc": "Gérez les paramètres et configurations de l'application",

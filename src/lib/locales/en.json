@@ -379,7 +379,7 @@
     "cashierDesc": "Start working with clients and process transactions",
     "stock": "Stock",
     "stockDesc": "Track inventory, manage stock, add purchases/products",
-    "clients": "Clients",
+    "clients": "Clients and Suppliers",
     "clientsDesc": "Add clients, manage debts, payments, and orders",
     "administrator": "Administrator",
     "administratorDesc": "Manage your app settings and configurations",

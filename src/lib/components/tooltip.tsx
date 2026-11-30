@@ -1,4 +1,4 @@
-import React, { ReactNode, useState, useRef } from "react";
+import React, { ReactNode, useState, useRef, useEffect, useId } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "../utils";
 import { useTooltip } from "../contexts/tooltipContext";
@@ -21,36 +21,80 @@ export const Tooltip: React.FC<TooltipProps> = ({
   delay = 200,
   position = "top",
 }) => {
-  const { showTooltips } = useTooltip();
+  const {
+    showTooltips,
+    activeTooltipId,
+    dismissVersion,
+    showTooltip,
+    hideTooltip,
+  } = useTooltip();
+  const tooltipId = useId();
   const [visible, setVisible] = useState(false);
   const [tooltipCoords, setTooltipCoords] = useState({ x: -1000, y: -1000 });
   const timeoutRef = useRef<number | null>(null);
   const triggerRef = useRef<HTMLSpanElement>(null);
+  const pointerHoveredRef = useRef(false);
+  const keyboardFocusedRef = useRef(false);
+
+  const clearPendingTimer = () => {
+    if (timeoutRef.current !== null) {
+      window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  };
 
   const show = () => {
     if (!showTooltips) return;
 
-    // Cancel any pending hide-from-leave so a quick re-enter doesn't glitch
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-
-    // Calculate position immediately
+    clearPendingTimer();
     updatePosition();
 
-    // Start animation after the configured delay
     const id = window.setTimeout(() => {
-      setVisible(true);
       timeoutRef.current = null;
+      if (
+        triggerRef.current?.isConnected &&
+        (pointerHoveredRef.current || keyboardFocusedRef.current)
+      ) {
+        showTooltip(tooltipId);
+        setVisible(true);
+      }
     }, delay);
     timeoutRef.current = id;
   };
 
   const hide = () => {
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
+    clearPendingTimer();
     setVisible(false);
+    hideTooltip(tooltipId);
   };
+
+  useEffect(() => {
+    clearPendingTimer();
+    setVisible(false);
+  }, [dismissVersion]);
+
+  useEffect(() => {
+    if (activeTooltipId !== tooltipId) {
+      clearPendingTimer();
+      setVisible(false);
+    }
+  }, [activeTooltipId, tooltipId]);
+
+  useEffect(() => {
+    if (!showTooltips) {
+      clearPendingTimer();
+      setVisible(false);
+    }
+  }, [showTooltips]);
+
+  useEffect(() => {
+    return () => {
+      clearPendingTimer();
+      pointerHoveredRef.current = false;
+      keyboardFocusedRef.current = false;
+      hideTooltip(tooltipId);
+    };
+  }, [hideTooltip, tooltipId]);
 
   const updatePosition = () => {
     if (!triggerRef.current) return;
@@ -92,16 +136,26 @@ export const Tooltip: React.FC<TooltipProps> = ({
     <span
       ref={triggerRef}
       className={cn("relative", triggerClassName ?? "inline-block")}
-      onMouseEnter={show}
-      onMouseLeave={hide}
-      onPointerEnter={show}
-      onPointerLeave={hide}
-      onPointerDown={hide}
-      onFocus={show}
-      onBlur={hide}
+      onPointerEnter={() => {
+        pointerHoveredRef.current = true;
+        show();
+      }}
+      onPointerLeave={() => {
+        pointerHoveredRef.current = false;
+        hide();
+      }}
+      onPointerDown={() => hide()}
+      onFocus={() => {
+        keyboardFocusedRef.current = true;
+        show();
+      }}
+      onBlur={() => {
+        keyboardFocusedRef.current = false;
+        hide();
+      }}
     >
       {children}
-      {createPortal(
+      {visible && activeTooltipId === tooltipId && createPortal(
         <div
           className={cn(
             "fixed z-[9999] px-2 py-1 rounded text-xs shadow-lg pointer-events-none",
