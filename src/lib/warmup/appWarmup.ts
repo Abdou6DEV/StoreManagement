@@ -74,6 +74,7 @@ async function loadOptionsOnce() {
     "enableOverdueOrdersBadge",
     "dueSoonOrdersThresholdDays",
     "enableCompletedServicesBadge",
+    "onboarding.setupChecklistCompleted",
   ];
 
   const results = await Promise.all(

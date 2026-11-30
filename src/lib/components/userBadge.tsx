@@ -99,105 +99,100 @@ export function UserBadge({
   const pendingSetupNavigationRef = useRef<{ path: string; taskId: string } | null>(null);
 
   useEffect(() => {
+    if (!isAdminRole) {
+      setupChecklistHiddenRef.current = true;
+      setupChecklistResolvedRef.current = true;
+      setSetupChecklistHidden(true);
+      setSetupChecklistResolved(true);
+      setProfileMenuView("profile");
+      return;
+    }
+
     let cancelled = false;
+    let reconciliationId = 0;
 
-    const refreshSetupCounts = async () => {
-      if (!isAdminRole) {
-        setupChecklistHiddenRef.current = true;
-        setupChecklistResolvedRef.current = true;
-        setSetupChecklistHidden(true);
-        setSetupChecklistResolved(true);
-        setProfileMenuView("profile");
-        return;
-      }
-      if (typeof window === "undefined" || !window.api?.database) return;
+    const reconcileSetupChecklist = async () => {
+      const requestId = ++reconciliationId;
       try {
-        const [products, clients, bills, services, sales] = await Promise.all([
-          window.api.database.products.getAll(),
-          window.api.database.clients.getAll(),
-          window.api.database.bills.getAll(),
-          window.api.database.serviceAppointments.getAll(),
-          window.api.database.sales.getAll(),
+        const [countsResult, persistedValue] = await Promise.all([
+          window.api.onboarding.getSetupCounts(),
+          window.api.database.options.get(SETUP_CHECKLIST_COMPLETED_KEY).catch(() => null),
         ]);
-        if (!cancelled) {
-          const nextCounts = {
-            products: Array.isArray(products) ? products.length : 0,
-            clients: Array.isArray(clients) ? clients.length : 0,
-            bills: Array.isArray(bills) ? bills.length : 0,
-            services: Array.isArray(services) ? services.length : 0,
-            sales: Array.isArray(sales) ? sales.length : 0,
-          };
-          setSetupCounts(nextCounts);
+        if (cancelled || requestId !== reconciliationId) return;
+        if (!countsResult.success || !countsResult.counts) {
+          setupChecklistResolvedRef.current = true;
+          setSetupChecklistResolved(true);
+          return;
+        }
 
-          const isComplete =
-            nextCounts.products >= 3 &&
-            nextCounts.clients >= 3 &&
-            nextCounts.bills >= 1 &&
-            nextCounts.services >= 1 &&
-            nextCounts.sales >= 1;
+        const reconciledCounts = countsResult.counts;
+        setSetupCounts(reconciledCounts);
 
-          if (!isComplete) {
-            if (completionTimerRef.current) {
-              clearTimeout(completionTimerRef.current);
-              completionTimerRef.current = null;
-            }
-            if (setupChecklistHiddenRef.current || setupChecklistCelebratingRef.current) {
-              void window.api?.database?.options?.set?.(SETUP_CHECKLIST_COMPLETED_KEY, "0");
-              setupChecklistHiddenRef.current = false;
-              setupChecklistCelebratingRef.current = false;
-              setSetupChecklistHidden(false);
-              setSetupChecklistCelebrating(false);
-            } else {
-              setupChecklistHiddenRef.current = false;
-              setSetupChecklistHidden(false);
-            }
-            setupChecklistResolvedRef.current = true;
-            setSetupChecklistResolved(true);
+        const isComplete =
+          reconciledCounts.products >= 3 &&
+          reconciledCounts.clients >= 3 &&
+          reconciledCounts.bills >= 1 &&
+          reconciledCounts.services >= 1 &&
+          reconciledCounts.sales >= 1;
+
+        setupChecklistResolvedRef.current = true;
+        setSetupChecklistResolved(true);
+
+        if (!isComplete) {
+          if (completionTimerRef.current) {
+            clearTimeout(completionTimerRef.current);
+            completionTimerRef.current = null;
           }
+          void window.api.database.options.set(SETUP_CHECKLIST_COMPLETED_KEY, "0");
+          setupChecklistHiddenRef.current = false;
+          setupChecklistCelebratingRef.current = false;
+          setSetupChecklistHidden(false);
+          setSetupChecklistCelebrating(false);
+          return;
+        }
 
-          if (isComplete && (!setupChecklistHiddenRef.current || !setupChecklistResolvedRef.current) && !setupChecklistCelebratingRef.current) {
-            if (window.api?.database?.options?.get) {
-              const persistedValue = await window.api.database.options.get(SETUP_CHECKLIST_COMPLETED_KEY).catch(() => null);
-              if (cancelled) return;
-              setupChecklistResolvedRef.current = true;
-              setSetupChecklistResolved(true);
-              if (persistedValue === "1") {
-                setupChecklistHiddenRef.current = true;
-                setSetupChecklistHidden(true);
-                return;
-              }
-            }
+        if (persistedValue === "1") {
+          setupChecklistHiddenRef.current = true;
+          setSetupChecklistHidden(true);
+          return;
+        }
 
-            setupChecklistCelebratingRef.current = true;
-            setSetupChecklistCelebrating(true);
-            if (completionTimerRef.current) clearTimeout(completionTimerRef.current);
-            completionTimerRef.current = setTimeout(() => {
-              void window.api?.database?.options?.set?.(SETUP_CHECKLIST_COMPLETED_KEY, "1");
-              setupChecklistCelebratingRef.current = false;
-              setupChecklistHiddenRef.current = true;
-              setSetupChecklistCelebrating(false);
-              setSetupChecklistHidden(true);
-              completionTimerRef.current = null;
-            }, 10000);
-          }
+        if (!setupChecklistCelebratingRef.current) {
+          setupChecklistCelebratingRef.current = true;
+          setupChecklistHiddenRef.current = false;
+          setSetupChecklistHidden(false);
+          setSetupChecklistCelebrating(true);
+          if (completionTimerRef.current) clearTimeout(completionTimerRef.current);
+          completionTimerRef.current = setTimeout(() => {
+            void window.api.database.options.set(SETUP_CHECKLIST_COMPLETED_KEY, "1");
+            setupChecklistCelebratingRef.current = false;
+            setupChecklistHiddenRef.current = true;
+            setSetupChecklistCelebrating(false);
+            setSetupChecklistHidden(true);
+            completionTimerRef.current = null;
+          }, 10000);
         }
       } catch {
-        // Keep the last known counts if a database refresh temporarily fails.
+        if (!cancelled) {
+          setupChecklistResolvedRef.current = true;
+          setSetupChecklistResolved(true);
+        }
       }
     };
 
-    void refreshSetupCounts();
-    const interval = window.setInterval(refreshSetupCounts, 1500);
-    window.addEventListener("focus", refreshSetupCounts);
-    window.addEventListener(SETUP_DATA_CHANGED_EVENT, refreshSetupCounts);
+    void reconcileSetupChecklist();
+    window.addEventListener(SETUP_DATA_CHANGED_EVENT, reconcileSetupChecklist);
 
     return () => {
       cancelled = true;
-      window.clearInterval(interval);
-      window.removeEventListener("focus", refreshSetupCounts);
-      window.removeEventListener(SETUP_DATA_CHANGED_EVENT, refreshSetupCounts);
+      reconciliationId += 1;
+      window.removeEventListener(SETUP_DATA_CHANGED_EVENT, reconcileSetupChecklist);
+      if (completionTimerRef.current) {
+        clearTimeout(completionTimerRef.current);
+        completionTimerRef.current = null;
+      }
     };
-  }, [location.pathname, isAdminRole]);
+  }, [isAdminRole]);
 
   useEffect(() => {
     const publishChecklistStatus = () => {
@@ -249,9 +244,10 @@ export function UserBadge({
   }, [location.pathname, setHasEnteredMainMenuBefore]);
 
   useEffect(() => {
-    const timer = setInterval(() => setCurrentDateTime(new Date()), 1000);
+    if (badgePhase !== "datetime") return;
+    const timer = setInterval(() => setCurrentDateTime(new Date()), 60000);
     return () => clearInterval(timer);
-  }, []);
+  }, [badgePhase]);
 
   // Message queue: show current message for its duration; pathname does NOT reset this (no pathname in deps)
   useEffect(() => {

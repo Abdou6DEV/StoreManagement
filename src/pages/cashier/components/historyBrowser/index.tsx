@@ -238,7 +238,7 @@ const HistoryBrowser: React.FC<HistoryBrowserProps> = ({
     setIsDeleting(true);
     try {
       await window.api.database.sales.delete(saleToDelete.id);
-      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "sale" } }));
+      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "sale", action: "delete" } }));
       const itemCount = saleToDelete.saleItems?.length ?? 0;
       const clientName = saleToDelete.client?.name ? ` Client: ${saleToDelete.client.name}` : "";
       window.api?.activityLog?.log({

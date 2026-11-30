@@ -177,8 +177,10 @@ export default function EditServiceModal({
             : paid
               ? service.servicePrice
               : 0;
-          initialIsPaidRef.current = existingPaidAmount >= service.servicePrice && service.servicePrice > 0;
-          setIsPaid(existingPaidAmount >= service.servicePrice && service.servicePrice > 0);
+          const existingIsPaid = paid || existingPaidAmount > 0;
+          const existingIsFullyPaid = paid || (existingPaidAmount >= service.servicePrice && service.servicePrice > 0);
+          initialIsPaidRef.current = existingIsFullyPaid;
+          setIsPaid(existingIsPaid);
           setPaidAmount(existingPaidAmount > 0 ? String(existingPaidAmount) : "");
           initialSnapshotRef.current = {
             name: service.name || "",
@@ -188,7 +190,7 @@ export default function EditServiceModal({
             servicePrice: service.servicePrice || 0,
             dueDate: dueDateString,
             notes: service.notes || "",
-            isPaid: existingPaidAmount >= service.servicePrice && service.servicePrice > 0,
+            isPaid: existingIsPaid,
             paidAmount: existingPaidAmount > 0 ? String(existingPaidAmount) : "",
           };
           setIsInitialized(true);
@@ -711,7 +713,7 @@ export default function EditServiceModal({
       notes: service.notes || "",
     });
     if (initialIsPaidRef.current !== null) {
-      setIsPaid(initialIsPaidRef.current);
+      setIsPaid(initialSnapshotRef.current?.isPaid ?? initialIsPaidRef.current);
       setPaidAmount(initialSnapshotRef.current?.paidAmount ?? "");
     }
     if (initialIsPaidRef.current !== null) {
@@ -723,7 +725,7 @@ export default function EditServiceModal({
         servicePrice: service.servicePrice || 0,
         dueDate: dueDateString,
         notes: service.notes || "",
-        isPaid: initialIsPaidRef.current,
+        isPaid: initialSnapshotRef.current?.isPaid ?? initialIsPaidRef.current,
         paidAmount: initialSnapshotRef.current?.paidAmount ?? "",
       };
       setIsInitialized(true);
@@ -873,7 +875,7 @@ export default function EditServiceModal({
                   { value: "unpaid", label: t("services.notPayed", "Not Payed") },
                 ]}
               />
-              {(isPaid || Number(paidAmount) > 0) && (
+              {(isPaid || paidAmount !== "") && (
                 <div>
                   <label className="mb-1 block text-xs text-muted-foreground">
                     {t("services.paidAmount", "Paid amount")}
@@ -888,14 +890,14 @@ export default function EditServiceModal({
                       const next = e.target.value;
                       if (next === "") {
                         setPaidAmount("");
-                        setIsPaid(false);
+                        setIsPaid(true);
                         return;
                       }
                       const price = parseFloat(form.servicePrice) || 0;
                       const numericValue = parseFloat(next);
                       if (!Number.isFinite(numericValue)) return;
                       setPaidAmount(String(Math.min(Math.max(numericValue, 0), price)));
-                      setIsPaid(numericValue >= price && price > 0);
+                      setIsPaid(numericValue > 0);
                     }}
                     className="h-11 w-24 px-3 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500/50 focus:border-cyan-500 transition-all"
                   />

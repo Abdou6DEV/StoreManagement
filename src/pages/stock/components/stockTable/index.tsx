@@ -236,7 +236,7 @@ export const StockTable = ({ notificationAction }: { notificationAction?: string
         "success",
       );
       refetchProducts();
-      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "product" } }));
+      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "product", action: "delete" } }));
       setConfirmDelete((prev) => ({ ...prev, open: false, productId: null, productName: "" }));
     } catch (err) {
       showToast(

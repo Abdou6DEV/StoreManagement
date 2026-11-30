@@ -292,7 +292,7 @@ export default function Clients() {
     try {
       await window.api.database.clients.delete(confirmDelete.clientId);
       await fetchClients();
-      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "client" } }));
+      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "client", action: "delete" } }));
       window.api?.activityLog?.log({
         username: user?.username ?? "unknown",
         action: "activityLog.actions.clientDeleted",

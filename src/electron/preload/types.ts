@@ -549,6 +549,17 @@ export type BackupAPI = {
 };
 
 export type OnboardingAPI = {
+  getSetupCounts: () => Promise<{
+    success: boolean;
+    counts?: {
+      products: number;
+      clients: number;
+      bills: number;
+      services: number;
+      sales: number;
+    };
+    error?: string;
+  }>;
   isCoreDatabaseEmpty: () => Promise<{
     success: boolean;
     isEmpty?: boolean;

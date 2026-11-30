@@ -137,8 +137,10 @@ export default function AddServiceForm({
             : status
               ? editingService.servicePrice
               : 0;
-          initialIsPaidRef.current = existingPaidAmount >= editingService.servicePrice && editingService.servicePrice > 0;
-          setIsPaid(existingPaidAmount >= editingService.servicePrice && editingService.servicePrice > 0);
+          const existingIsPaid = Boolean(status) || existingPaidAmount > 0;
+          const existingIsFullyPaid = Boolean(status) || (existingPaidAmount >= editingService.servicePrice && editingService.servicePrice > 0);
+          initialIsPaidRef.current = existingIsFullyPaid;
+          setIsPaid(existingIsPaid);
           setPaidAmount(existingPaidAmount > 0 ? String(existingPaidAmount) : "");
         })
         .catch(() => {
@@ -1647,7 +1649,7 @@ export default function AddServiceForm({
                     { value: "unpaid", label: t("services.notPayed", "Not Payed") },
                   ]}
                 />
-                {(isPaid || Number(paidAmount) > 0) && (
+                {(isPaid || paidAmount !== "") && (
                   <div>
                     <label className="mb-1 block text-xs text-muted-foreground">
                       {t("services.paidAmount", "Paid amount")}
@@ -1662,14 +1664,14 @@ export default function AddServiceForm({
                         const next = e.target.value;
                         if (next === "") {
                           setPaidAmount("");
-                          setIsPaid(false);
+                          setIsPaid(true);
                           return;
                         }
                         const price = parseFloat(form.servicePrice) || 0;
                         const numericValue = parseFloat(next);
                         if (!Number.isFinite(numericValue)) return;
                         setPaidAmount(String(Math.min(Math.max(numericValue, 0), price)));
-                        setIsPaid(numericValue >= price && price > 0);
+                        setIsPaid(numericValue > 0);
                       }}
                       className="h-11 w-24 px-3 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-1 focus:ring-cyan-500/50 focus:border-cyan-500 transition-all"
                     />

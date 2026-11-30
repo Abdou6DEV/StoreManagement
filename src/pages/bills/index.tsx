@@ -382,7 +382,7 @@ export default function BillsPage() {
       const billTitle = bill?.title ?? billId;
       await window.api.database.bills.delete(billId);
       await loadBills();
-      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "bill" } }));
+      window.dispatchEvent(new CustomEvent(SETUP_DATA_CHANGED_EVENT, { detail: { entity: "bill", action: "delete" } }));
       window.api?.activityLog?.log({
         username: user?.username ?? "unknown",
         action: "activityLog.actions.billDeleted",
