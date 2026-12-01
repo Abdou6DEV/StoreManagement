@@ -2243,6 +2243,7 @@
     "enterServiceType": "Entrer le type de service",
     "enterCostPrice": "Entrer le prix de revient",
     "enterServicePrice": "Entrer le prix du service",
+    "paidAmount": "Montant payé",
     "payed": "Payé",
     "notPayed": "Non Payé",
     "paymentStatus": "Statut de paiement",

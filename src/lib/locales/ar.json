@@ -3121,6 +3121,7 @@
     "enterServiceType": "أدخل نوع الخدمة",
     "enterCostPrice": "أدخل سعر التكلفة",
     "enterServicePrice": "أدخل سعر الخدمة",
+    "paidAmount": "المبلغ المدفوع",
     "payed": "مدفوع",
     "notPayed": "غير مدفوع",
     "paymentStatus": "حالة الدفع",
