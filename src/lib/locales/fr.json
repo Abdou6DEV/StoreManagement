@@ -2213,7 +2213,7 @@
     "serviceLabelPreview": "Aperçu de l'étiquette service",
     "serviceNameRequiredForLabel": "Le nom du service est requis pour imprimer une étiquette",
     "printServiceLabelTooltip": "Imprimer l'étiquette service",
-    "printServiceLabel": "Imprimer l'étiquette service",
+    "printServiceLabel": "Imprimer l'étiquette",
     "serviceLabelPrinted": "Étiquette service imprimée avec succès",
     "serviceLabelPrintError": "Échec de l'impression de l'étiquette service",
     "serviceLabelService": "Service :",

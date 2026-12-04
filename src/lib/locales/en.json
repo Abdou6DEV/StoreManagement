@@ -690,7 +690,7 @@
     "serviceLabelPreview": "Service Label Preview",
     "serviceNameRequiredForLabel": "Service name is required to print a label",
     "printServiceLabelTooltip": "Print service label(s)",
-    "printServiceLabel": "Print Service Label",
+    "printServiceLabel": "Print Label",
     "serviceLabelPrinted": "Service label printed successfully",
     "serviceLabelPrintError": "Failed to print service label",
     "serviceLabelService": "Service:",
