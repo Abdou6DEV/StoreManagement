@@ -271,8 +271,7 @@ const CashierSession = memo(function CashierSession({
       const totalSaleAmount = total - (Number(discount) || 0);
       const shouldRecordPayment =
         paymentType === "versement" ||
-        (paymentType === "credit" && effectivePaymentAmount < totalSaleAmount) ||
-        (paymentType === "none" && serviceVersed > 0 && effectivePaymentAmount < (total - (Number(discount) || 0)));
+        (paymentType === "credit" && effectivePaymentAmount < totalSaleAmount);
 
       if (
         shouldRecordPayment &&
