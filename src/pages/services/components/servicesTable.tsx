@@ -494,13 +494,15 @@ const ServicesTable: React.FC<ServicesTableProps> = ({
                         )}
                       </div>
                       {/* Only show payment status for incomplete services or completed but not sold services */}
-                      {(!service.isCompleted || (service.isCompleted && !soldServiceIds.has(service.id))) && 
+                      {service.servicePrice > 0 &&
+                       (!service.isCompleted || (service.isCompleted && !soldServiceIds.has(service.id))) && 
                        paymentStatuses[service.id] && (
                         <Badge className="bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 text-xs hover:bg-green-100 dark:hover:bg-green-900/30 w-fit">
                           {t("services.payed", "Payed")}
                         </Badge>
                       )}
-                      {(!service.isCompleted || (service.isCompleted && !soldServiceIds.has(service.id))) &&
+                      {service.servicePrice > 0 &&
+                       (!service.isCompleted || (service.isCompleted && !soldServiceIds.has(service.id))) &&
                        (paidAmounts[service.id] ?? 0) > 0 && !paymentStatuses[service.id] && (
                         <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 text-xs hover:bg-amber-100 dark:hover:bg-amber-900/30 w-fit">
                           {t("services.payed", "Paid")} {formatCurrency(paidAmounts[service.id])}

@@ -18,9 +18,14 @@ export default function TotalHeader({
   const [isTotalAnimating, setIsTotalAnimating] = useState(false);
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
 
-  // Calculate total with discount applied
+  // Calculate what the client must pay: sale subtotal, minus discount and
+  // completed-service amounts already paid at the service desk.
   const subtotal = cart.reduce((sum, item) => sum + item.qty * item.price, 0);
-  const total = Math.max(subtotal - Number(discount) || 0, 0);
+  const servicePaidAmount = cart.reduce(
+    (sum, item) => sum + (item.isService ? (item.servicePaidAmount ?? 0) * item.qty : 0),
+    0,
+  );
+  const total = Math.max(subtotal - Number(discount) - servicePaidAmount, 0);
 
   // Animate total when it changes
   useEffect(() => {

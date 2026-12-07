@@ -20,6 +20,7 @@ interface Props {
   allProducts?: any[];
   onOutOfStock?: (product: any, currentQty: number) => void;
   outOfStockConfirmed?: boolean;
+  showNetPayableTotal?: boolean;
 }
 
 export default function PaymentSummary({
@@ -36,6 +37,7 @@ export default function PaymentSummary({
   allProducts = [],
   onOutOfStock,
   outOfStockConfirmed = false,
+  showNetPayableTotal = false,
 }: Props) {
   const { t, i18n } = useTranslation();
   const isRTL = i18n.language === "ar";
@@ -50,8 +52,11 @@ export default function PaymentSummary({
     0,
   );
 
-  // Total is the subtotal minus discount
-  const total = subtotal - discount;
+  // Optional cashier mode: show the net amount payable after completed-service
+  // amounts already paid at the service desk.
+  const total = showNetPayableTotal
+    ? Math.max(0, subtotal - discount - serviceVersed)
+    : subtotal - discount;
   const effectivePaidAmount = paymentAmount + serviceVersed;
   const credit = subtotal - discount - effectivePaidAmount;
   const creditDisplay = credit > 0 ? credit : 0;
@@ -414,8 +419,8 @@ export default function PaymentSummary({
           </span>
         </div>
         
-        {/* Show subtotal when there's a discount */}
-        {discount > 0 && (
+        {/* Show subtotal when there's a discount or completed-service upfront payment. */}
+        {(discount > 0 || (showNetPayableTotal && serviceVersed > 0)) && (
           <div className="flex justify-between">
             <span className={isRTL ? "w-3/4 text-right" : "w-3/4 text-left"}>
               {t("cashier.subtotal", "Subtotal")}
@@ -498,8 +503,10 @@ export default function PaymentSummary({
             </div>
           </div>
         )}
-        {/* Show remaining after discount for credit/versement sales */}
-        {(serviceVersed > 0 || paymentType === "credit" ||
+        {/* In cashier net-payable mode, avoid duplicating the remaining amount
+            when completed-service upfront payments are already shown separately. */}
+        {(!showNetPayableTotal || serviceVersed === 0) &&
+          (paymentType === "credit" ||
           (paymentType === "versement" && paymentAmount > 0)) && (
           <div className="flex justify-between font-bold">
             <span className={isRTL ? "w-3/4 text-right" : "w-3/4 text-left"}>

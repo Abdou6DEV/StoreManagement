@@ -715,6 +715,7 @@ const CashierSession = memo(function CashierSession({
             paymentAmount={paymentAmount}
             discount={Number(discount) || 0}
             paymentType={paymentType}
+            showNetPayableTotal={true}
             className="h-full"
             interactive={true}
             allowDiscountEdit={false}
