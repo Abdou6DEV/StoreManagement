@@ -296,6 +296,15 @@ export default function ServicesPage() {
 
       // Store sold service IDs for the table component to use
       setSoldServiceIds(currentSoldServiceIds);
+
+      filteredServices = filteredServices.filter(
+        (service: ServiceAppointment) =>
+          !(
+            service.isCompleted &&
+            !currentSoldServiceIds.has(service.id) &&
+            service.servicePrice === 0
+          ),
+      );
       
       // Sort services: highlighted first, then incomplete, completed but not sold, completed (sold), all by creation date (latest first)
       filteredServices.sort((a: ServiceAppointment, b: ServiceAppointment) => {
