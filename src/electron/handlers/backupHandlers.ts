@@ -27,6 +27,11 @@ import {
   LEGACY_LICENSE_OPTION_KEYS,
 } from "../utils/licenseGraceStore";
 
+const STALE_CLOUD_STAGING_GRACE_MS = 24 * 60 * 60 * 1000;
+const BACKUP_CLEANUP_START_DELAY_MS = 60 * 1000;
+const activeCloudStagingPaths = new Set<string>();
+let restoreInProgress = false;
+
 function errorMessage(error: unknown): string {
   if (error instanceof Error && error.message) return error.message;
   if (typeof error === "string" && error) return error;
@@ -351,6 +356,8 @@ const createCloudBackup = async (date: Date = new Date()) => {
       logger.warn("Could not set backup file date", "Backup", { path: backupPath, error: utimesErr });
     }
 
+    activeCloudStagingPaths.add(path.resolve(backupPath));
+
     logger.info("Cloud backup file created successfully", "Backup", {
       backupPath,
       size: stats.size,
@@ -565,9 +572,84 @@ function deleteCloudUploadStagingFile(backupPath: string): { success: boolean; e
     if (fs.existsSync(raw)) {
       fs.unlinkSync(raw);
     }
+    activeCloudStagingPaths.delete(path.resolve(raw));
     return { success: true };
   } catch (e) {
     return { success: false, error: errorMessage(e) };
+  }
+}
+
+const RESTORE_SAFETY_FILE_RE =
+  /^auto_backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.db\.before_restore$/;
+
+async function deleteRestoreSafetyFile(backupPath: string): Promise<{ success: boolean; error?: string }> {
+  const raw = String(backupPath ?? "").trim();
+  if (!raw) return { success: false, error: "Path is required." };
+  if (!isPathInsideBackupDir(raw)) return { success: false, error: "Path must be inside the backup folder." };
+  if (!RESTORE_SAFETY_FILE_RE.test(path.basename(raw))) {
+    return { success: false, error: "Only restore safety backups can be removed this way." };
+  }
+  try {
+    if (fs.existsSync(raw)) await fs.promises.unlink(raw);
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: errorMessage(error) };
+  }
+}
+
+async function cleanTemporaryBackupFiles(): Promise<void> {
+  try {
+    if (restoreInProgress) {
+      logger.info("Temporary backup cleanup skipped - restore operation is active", "Backup");
+      return;
+    }
+
+    const targetPath = getDatabasePath();
+    if (!fs.existsSync(targetPath) || !validateSQLiteFile(targetPath)) {
+      logger.warn("Temporary backup cleanup skipped - live database is invalid or unavailable", "Backup");
+      return;
+    }
+
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+    } catch (error) {
+      logger.warn("Temporary backup cleanup skipped - live database health check failed", "Backup", error);
+      return;
+    }
+
+    const backupDir = ensureBackupDir();
+    const now = Date.now();
+
+    for (const fileName of await fs.promises.readdir(backupDir)) {
+      if (restoreInProgress) {
+        logger.info("Temporary backup cleanup stopped - restore operation started", "Backup");
+        break;
+      }
+
+      const filePath = path.join(backupDir, fileName);
+      if (RESTORE_SAFETY_FILE_RE.test(fileName)) {
+        await deleteRestoreSafetyFile(filePath);
+        continue;
+      }
+
+      if (/^cloud_backup_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.db$/.test(fileName)) {
+        const resolvedPath = path.resolve(filePath);
+        if (activeCloudStagingPaths.has(resolvedPath)) continue;
+        try {
+          const stats = await fs.promises.stat(filePath);
+          if (stats.mtimeMs < now - STALE_CLOUD_STAGING_GRACE_MS) {
+            await fs.promises.unlink(filePath);
+            logger.info("Stale cloud upload staging backup deleted", "Backup", { file: fileName });
+          }
+        } catch (error) {
+          logger.warn("Could not clean cloud upload staging backup", "Backup", { file: fileName, error });
+        }
+      }
+    }
+
+    logger.info("Temporary backup cleanup completed", "Backup");
+  } catch (error) {
+    logger.warn("Temporary backup cleanup failed", "Backup", error);
   }
 }
 
@@ -674,6 +756,7 @@ const validateSQLiteFile = (filePath: string): boolean => {
 // Restore from backup with full safety checks
 const restoreBackup = async (backupPath: string) => {
   let tempBackupPath: string | null = null;
+  restoreInProgress = true;
   
   try {
     const targetPath = getDatabasePath();
@@ -757,6 +840,15 @@ const restoreBackup = async (backupPath: string) => {
       targetPath,
       safetyBackup: tempBackupPath
     });
+    if (tempBackupPath) {
+      const deleted = await deleteRestoreSafetyFile(tempBackupPath);
+      if (!deleted.success) {
+        logger.warn("Could not delete restore safety backup after confirmed success", "Backup", {
+          tempBackupPath,
+          error: deleted.error,
+        });
+      }
+    }
     notifyMobileSyncChange({
       model: "Database",
       action: "restore",
@@ -778,7 +870,18 @@ const restoreBackup = async (backupPath: string) => {
         const targetPath = getDatabasePath();
         fs.copyFileSync(tempBackupPath, targetPath);
         await prisma.$connect();
+        await prisma.$queryRaw`SELECT 1`;
+        if (!validateSQLiteFile(targetPath)) {
+          throw new Error("Emergency recovery database is invalid");
+        }
         logger.info("Emergency recovery successful", "Backup", { tempBackupPath });
+        const deleted = await deleteRestoreSafetyFile(tempBackupPath);
+        if (!deleted.success) {
+          logger.warn("Could not delete restore safety backup after emergency recovery", "Backup", {
+            tempBackupPath,
+            error: deleted.error,
+          });
+        }
       } catch (recoveryError) {
         logger.error("Emergency recovery failed", "Backup", recoveryError);
       }
@@ -796,6 +899,8 @@ const restoreBackup = async (backupPath: string) => {
       error: errorMessage(error),
       safetyBackup: tempBackupPath
     };
+  } finally {
+    restoreInProgress = false;
   }
 };
 
@@ -852,6 +957,10 @@ async function maybeRunAutoCloudUpload(backupPath: string | undefined): Promise<
 }
 
 export function setupBackupHandlers() {
+  setTimeout(() => {
+    void cleanTemporaryBackupFiles();
+  }, BACKUP_CLEANUP_START_DELAY_MS);
+
   // Ensure daily backup (call when user reaches main app after login). Once per day; toast only when actually created.
   ipcMain.handle("backup:ensureDailyBackup", async () => {
     const tryBackup = async (isRetry: boolean): Promise<{ success: boolean; created?: boolean; skipped?: boolean; error?: string }> => {

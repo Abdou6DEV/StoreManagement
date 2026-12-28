@@ -320,6 +320,7 @@ export function BackupManagement({ onOpenLicenseTab }: BackupManagementProps) {
   };
 
   const uploadToCloud = async () => {
+    let cloudStagingPath: string | null = null;
     const manualUploadAtMs = cloudPresenceRef.current.lastManualUploadAtMs;
     if (
       uploadingCloud ||
@@ -348,6 +349,7 @@ export function BackupManagement({ onOpenLicenseTab }: BackupManagementProps) {
         );
         return;
       }
+      cloudStagingPath = created.backupPath;
 
       const uploaded = await window.api.online.backupUploadLatest(created.backupPath, "manual_upload");
       if (uploaded.success === true) {
@@ -414,6 +416,9 @@ export function BackupManagement({ onOpenLicenseTab }: BackupManagementProps) {
       showToast(t("admin.backup.cloudUploadFailed", "Failed to upload cloud backup"), "error");
       console.error("Error uploading cloud backup:", error);
     } finally {
+      if (cloudStagingPath) {
+        await window.api.backup.deleteCloudUploadStaging(cloudStagingPath);
+      }
       cloudTransferPhaseRef.current = null;
       setUploadingCloud(false);
       setCloudTransferDialogPhase(null);
