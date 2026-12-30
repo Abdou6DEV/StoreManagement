@@ -723,7 +723,7 @@ export function ChartContainer({
               angle={0}
               textAnchor="middle"
               fontSize={isDailyView ? 10 : 14}
-              interval="preserveStartEnd"
+              interval={isDailyView ? 0 : "preserveStartEnd"}
               height={isDailyView ? dailyXAxisHeight : 44}
               fill={isDark ? "#ffffff" : "#000000"}
               fontWeight={600}
@@ -866,8 +866,7 @@ export function ChartContainer({
             angle={0}
             textAnchor="middle"
             fontSize={isDailyView ? 10 : 14}
-            interval="preserveStartEnd"
-            // Force render every tick for daily view to avoid skipped days (e.g. "2 Mars").
+            interval={isDailyView ? 0 : "preserveStartEnd"}
             height={isDailyView ? dailyXAxisHeight : 44}
             fill={isDark ? "#ffffff" : "#000000"}
             fontWeight={600}
